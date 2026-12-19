@@ -1,6 +1,6 @@
 [project]
 name = "vidctx"
-version = "0.1.0"
+version = "0.2.0"
 description = "Turn a video (local file or YouTube URL) into timestamped stills + narration for an LLM to read"
 requires-python = ">=3.11,<3.14"
 dependencies = [

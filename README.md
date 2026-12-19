@@ -70,7 +70,7 @@ in this repo is a symlink to it.
 ## Usage
 
 ```
-vidctx <file-or-url> [--out DIR] [--mode screen|lecture] [--spacing S] [--dedupe F]
+vidctx <file-or-url> [--out DIR] [--mode screen|lecture|walkthrough] [--audio-stream INDEX] [--spacing S] [--dedupe F]
                      [--width PX] [--contact] [--retranscribe]
 ```
 
@@ -86,7 +86,44 @@ vidctx <file-or-url> [--out DIR] [--mode screen|lecture] [--spacing S] [--dedupe
 
 Re-runs reuse the cached transcript, so tuning `--spacing` / `--dedupe` takes seconds.
 
-### Output
+### Walkthrough preview
+
+For an exported local screen recording, try a separate output directory outside the repository.
+
+```bash
+vidctx ~/Movies/demo.mp4 --mode walkthrough --out ~/Movies/demo-review
+```
+
+Open `review.md` first. It links candidate warnings to surrounding frames and lists every
+transcribed remark, including feedback over a static screen. The labels are tentative.
+If the file has multiple audio streams, the CLI lists the choices. Rerun with
+`--audio-stream INDEX` using the microphone's absolute stream index. Silent recordings
+still produce a visual timeline. The default folder is `~/.cache/vidctx/walkthroughs/<name>`.
+Use a new folder for each recording. A rerun can reuse speech for the same file contents,
+stream, model and analysis version.
+
+The scan compares local regions up to eight times per second and reduces bursts of motion.
+It can miss short or low-contrast changes. It ignores the top 4% of the screen during
+comparison. Apple Vision via Swift checks retained frames for English warning phrases.
+Without it, the report flags the coverage gap. Verify the original before inferring a tap,
+a defect or a server outcome. Review the entire folder for sensitive content before sharing.
+
+- `highlights.json` gives an agent a shorter first pass. It keeps all remarks, selects
+  representative feedback screens and includes warning evidence and marker windows.
+  Start with the `first_pass` frame IDs. For more than 30 selected screens this list
+  includes one representative per occupied 20-second window plus warning evidence,
+  markers and visible speech matches. Check later remarks for corrections.
+  Each remark has a relative path to its representative screen. Check
+  unclassified speech too. Possible on-screen spellings of labels and dates are
+  separate from the original transcript. Review those snippets for sensitive text.
+- `session.json` records the media fingerprint, stream timing, selected track and warnings.
+- `walkthrough.json` links remarks, screens and warning candidates. Times are milliseconds
+  from the first visible frame. Each screen also retains its source timestamp in microseconds.
+  Word ranges index `transcript.json` from zero and exclude the end index.
+- Manifest times can be fractional. Resolve frame paths relative to the output folder.
+  The scan has its own timing and comparison rules, so omit `--spacing` and `--dedupe`.
+
+### Screen and lecture output
 
 ```
 <out>/

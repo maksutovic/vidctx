@@ -30,17 +30,20 @@ def tokens_to_words(tokens):
 
 
 def transcribe(video, dest, model_id=MODEL):
-    from parakeet_mlx import from_pretrained  # slow import; only when transcribing
-
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "audio.wav"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", str(wav)],
                        check=True)
-        model = from_pretrained(model_id)
-        t0 = time.time()
-        result = model.transcribe(wav, chunk_duration=120, overlap_duration=15)
-        runtime = time.time() - t0
+        return transcribe_wav(wav, dest, model_id)
 
+
+def transcribe_wav(wav, dest, model_id=MODEL):
+    from parakeet_mlx import from_pretrained
+
+    model = from_pretrained(model_id)
+    t0 = time.time()
+    result = model.transcribe(wav, chunk_duration=120, overlap_duration=15)
+    runtime = time.time() - t0
     tokens = [t for s in result.sentences for t in s.tokens]
     words = [{**w, "start": round(w["start"], 3), "end": round(w["end"], 3)} for w in tokens_to_words(tokens)]
     utts = [{"start": round(s.start, 3), "end": round(s.end, 3), "text": s.text.strip()}

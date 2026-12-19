@@ -168,10 +168,14 @@ def main(argv=None):
         return install_skill(argv[1:])
     ap = argparse.ArgumentParser(prog="vidctx", description=__doc__,
                                  epilog="Also: `vidctx install-skill [--project] [--claude|--codex]` installs the agent skill.")
+    from importlib.metadata import version
+    ap.add_argument("--version", action="version", version=f"vidctx {version('vidctx')}")
     ap.add_argument("source", help="video file or URL")
     ap.add_argument("--out", type=Path, help="output folder (default ~/.cache/vidctx/runs/<name>)")
-    ap.add_argument("--mode", choices=MODES, help="screen (default for files) keeps nearly every still; "
-                                                   "lecture (default for URLs) drops near-duplicates")
+    ap.add_argument("--mode", choices=[*MODES, "walkthrough"],
+                    help="screen (default for files) keeps nearly every still; lecture (default for URLs) "
+                         "drops near-duplicates; walkthrough scans local UI changes")
+    ap.add_argument("--audio-stream", type=int, help="walkthrough narration stream (absolute ffprobe index)")
     ap.add_argument("--dedupe", type=float, help="override the near-duplicate threshold (fraction of pixels changed)")
     ap.add_argument("--spacing", type=float, default=picks.MIN_SPACING,
                     help=f"minimum seconds between stills (default {picks.MIN_SPACING}; lower = more stills)")
@@ -179,6 +183,14 @@ def main(argv=None):
     ap.add_argument("--contact", action="store_true", help="also write contact.jpg")
     ap.add_argument("--retranscribe", action="store_true", help="ignore a cached transcript.json")
     args = ap.parse_args(argv)
+
+    if args.mode == "walkthrough":
+        if fetch.is_url(args.source):
+            ap.error("walkthrough requires a local recording")
+        if args.dedupe is not None or args.spacing != picks.MIN_SPACING:
+            ap.error("walkthrough uses its own change detection and spacing")
+    elif args.audio_stream is not None:
+        ap.error("--audio-stream requires --mode walkthrough")
 
     t0 = time.time()
     cache = cache_root()
@@ -193,7 +205,20 @@ def main(argv=None):
         meta = {"source": str(video)}
         name = video.stem
     mode = args.mode or ("lecture" if fetch.is_url(args.source) else "screen")
+    if mode == "walkthrough":
+        from vidctx import walkthrough
+
+        out = (args.out or cache / "walkthroughs" / name).expanduser().resolve()
+        try:
+            walkthrough.run(video, out, args, build_manifest, write_transcript_md)
+        except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+            ap.error(str(exc))
+        print(out / "manifest.json")
+        return
+
     out = (args.out or cache / "runs" / name).expanduser().resolve()
+    if (out / "walkthrough.json").is_file() and (out / "session.json").is_file():
+        ap.error("Use a separate output directory for screen or lecture mode")
     out.mkdir(parents=True, exist_ok=True)
 
     info = frames.probe(video)
